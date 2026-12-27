@@ -1,0 +1,32 @@
+# 构建、发布与部署
+
+[开发指南](../../DEVELOPMENT.md) · [CI 工作流](../../.github/workflows/build.yml)
+
+```mermaid
+flowchart TD
+  Ref["main / PR / 手动分支 / v* 标签"] --> Guard["检查引用与计算版本"]
+  Guard --> Test["测试"]
+  Test --> Build["平台构建"]
+  Guard --> Web["Web 静态资源"]
+  Web --> Build
+  Build --> Art["归档 Actions 产物"]
+  Art --> Tag{"合法标签 push?"}
+  Tag -->|否| End["仅保留产物"]
+  Tag -->|是| Release["生成发布说明、校验和与 Release"]
+```
+
+## 构建与恢复（2026-12-28）
+
+普通构建用分支及短 SHA，标签构建使用完整标签。Go 用 main.version，Vite 用 VITE_APP_VERSION。四个平台包包含 app 或 app.exe 和 web/dist。Linux 两个任务额外通过 Buildx 导出独立镜像。web-dist 为独立静态资源。仅推送位于 main 历史上的版本标签才创建 Release，合并 docs/release-notes 下的版本说明与模板，附加 SHA256SUMS.txt。无自动部署或镜像推送。
+
+本机构建 Linux 镜像示例，以下命令在仓库根目录执行，按需更改架构。Dockerfile 只接受预编译目录作为上下文，确保 data 为空。
+
+```sh
+(cd web && npm ci && npm run build)
+mkdir -p build/context/data
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o build/context/app .
+cp -R web/dist build/context/web-dist
+docker buildx build --platform linux/amd64 --load -t dayfolio:dev-amd64 -f Dockerfile build/context
+```
+
+参数、网络、卷和备份见 [README](../../README.md)。升级前停服并备份数据，替换整套程序与静态资源或使用新镜像挂载原卷。访问 /api/health、月历和一篇历史记录确认。需回退时停服、保留现状副本，再恢复旧程序和与之匹配的备份。

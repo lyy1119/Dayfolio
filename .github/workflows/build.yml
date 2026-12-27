@@ -1,0 +1,188 @@
+name: Build and release
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  PROJECT_NAME: Dayfolio
+jobs:
+  check-ref:
+    if: "!github.event.deleted && (github.ref_type != 'tag' || github.event_name == 'push')"
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" =~ ^v[0-9][A-Za-z0-9._-]{0,99}$ ]]
+            git merge-base --is-ancestor HEAD refs/remotes/origin/main
+            echo "version=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          else
+            ref=$(printf '%s' "$GITHUB_REF_NAME" | tr -c 'A-Za-z0-9._-' '-' | cut -c1-80)
+            echo "version=$ref-$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          fi
+  test:
+    needs: check-ref
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go vet ./...
+      - run: go test ./... -count=1
+  web:
+    needs: check-ref
+    runs-on: ubuntu-latest
+    env:
+      VITE_APP_VERSION: ${{ needs.check-ref.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - working-directory: web
+        run: |
+          npm ci --no-audit --no-fund
+          npm test --if-present
+          npm run build
+          test -f dist/index.html
+      - uses: actions/upload-artifact@v6
+        with:
+          name: web-dist
+          path: web/dist/
+          retention-days: 14
+          if-no-files-found: error
+
+  build:
+    needs: [check-ref, test, web]
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: linux
+            arch: amd64
+            runner: ubuntu-latest
+            ext: ''
+          - os: linux
+            arch: arm64
+            runner: ubuntu-latest
+            ext: ''
+          - os: windows
+            arch: amd64
+            runner: ubuntu-latest
+            ext: '.exe'
+          - os: windows
+            arch: arm64
+            runner: ubuntu-latest
+            ext: '.exe'
+    env:
+      VERSION: ${{ needs.check-ref.outputs.version }}
+      TARGET_OS: ${{ matrix.os }}
+      TARGET_ARCH: ${{ matrix.arch }}
+      BIN_EXT: ${{ matrix.ext }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Compile
+        shell: bash
+        run: |
+          mkdir -p build
+          CGO_ENABLED=0 GOOS="$TARGET_OS" GOARCH="$TARGET_ARCH" go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "build/app$BIN_EXT" .
+      - uses: actions/download-artifact@v7
+        with:
+          name: web-dist
+          path: build/web-dist
+      - name: Archive release-ready package
+        shell: bash
+        run: |
+          python scripts/ci/package.py --binary "build/app$BIN_EXT" --stem "$PROJECT_NAME-$VERSION-$TARGET_OS-$TARGET_ARCH" --os "$TARGET_OS" --web build/web-dist
+      - name: Save Docker image
+        if: matrix.os == 'linux'
+        run: |
+          mkdir -p build/data
+          docker buildx build --platform "linux/$TARGET_ARCH" -f Dockerfile -t "dayfolio:$VERSION-$TARGET_ARCH" --output "type=docker,dest=packages/$PROJECT_NAME-$VERSION-docker-$TARGET_ARCH.tar" build
+          if [[ "$TARGET_ARCH" == amd64 ]]; then
+            docker load -i "packages/$PROJECT_NAME-$VERSION-docker-amd64.tar"
+            docker run -d --name journal -v dayfolio-test:/data -p 127.0.0.1:8080:8080 "dayfolio:$VERSION-amd64"
+            curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8080/api/health
+            curl -fsS http://127.0.0.1:8080/ | grep Dayfolio
+          fi
+      - uses: actions/upload-artifact@v6
+        with:
+          name: pkg-${{ needs.check-ref.outputs.version }}-${{ matrix.os }}-${{ matrix.arch }}
+          path: packages/*
+          retention-days: 14
+          if-no-files-found: error
+  release:
+    needs: [check-ref, build]
+    if: needs.check-ref.outputs.release == 'true' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python scripts/ci/release_notes.py "$GITHUB_REF_NAME"
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: pkg-*
+          merge-multiple: true
+          path: artifacts
+      - uses: actions/download-artifact@v7
+        with:
+          name: web-dist
+          path: static
+      - run: cd static && zip -qr "../artifacts/Dayfolio-$GITHUB_REF_NAME-web.zip" .
+      - name: Generate checksums
+        working-directory: artifacts
+        run: |
+          set -euo pipefail
+          sha256sum -- * > ../SHA256SUMS.txt
+          mv ../SHA256SUMS.txt .
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ github.ref_name }}
+          tag_name: ${{ github.ref_name }}
+          body_path: release-body.md
+          files: artifacts/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true
