@@ -13,10 +13,11 @@ import (
 )
 
 type Block struct {
-	Content string   `json:"content,omitempty"`
-	Title   string   `json:"title"`
-	Kind    string   `json:"kind"`
-	Options []string `json:"options"`
+	Required bool     `json:"required,omitempty"`
+	Content  string   `json:"content,omitempty"`
+	Title    string   `json:"title"`
+	Kind     string   `json:"kind"`
+	Options  []string `json:"options"`
 }
 type Page struct {
 	Rev     string     `json:"rev"`
@@ -39,7 +40,7 @@ func validBlocks(bs []Block) bool {
 	hasInput := false
 	for _, b := range bs {
 		if b.Kind == "note" {
-			if strings.TrimSpace(b.Content) == "" || b.Options == nil || len(b.Options) > 0 {
+			if b.Required || strings.TrimSpace(b.Content) == "" || b.Options == nil || len(b.Options) > 0 {
 				return false
 			}
 			continue
@@ -81,6 +82,9 @@ func (p Page) validAnswers() bool {
 	anyAnswer := false
 	for i, b := range p.Blocks {
 		a := p.Answers[i]
+		if b.Required && (len(a) == 0 || strings.TrimSpace(a[0]) == "") {
+			return false
+		}
 		if a == nil || b.Kind == "note" && len(a) != 0 || b.Kind != "check" && len(a) > 1 {
 			return false
 		}

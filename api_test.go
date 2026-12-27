@@ -29,13 +29,19 @@ func TestJournal(t *testing.T) {
 			}
 		}
 	}
+	editSum := func(url string) int {
+		var pair []int
+		call("POST", url+"/edit-challenge", nil, 200, &pair)
+		return pair[0] + pair[1]
+	}
 	var p, config Page
 	const day = "day/2024-02-29"
 	call("GET", "day/2023-02-29", nil, 400, nil)
 	call("GET", day, nil, 200, &p)
 	call("GET", "template", nil, 200, &config)
 	blocks := []Block{{Title: "text", Kind: "text", Options: []string{}}, {Title: "single", Kind: "radio", Options: []string{"x"}}, {Title: "multi", Kind: "check", Options: []string{"x", "y"}}, {Title: "drop", Kind: "select", Options: []string{"z"}}}
-	call("PUT", "template", input{Rev: config.Rev, Blocks: blocks}, 200, &config)
+	call("PUT", "template", input{Rev: config.Rev, Blocks: blocks}, 409, nil)
+	call("PUT", "template", input{Rev: config.Rev, Blocks: blocks, Sum: editSum("template")}, 200, &config)
 	call("PUT", day, input{Rev: p.Rev}, 409, nil)
 	call("GET", day, nil, 200, &p)
 	a := input{Rev: p.Rev, Answers: [][]string{{"test"}, {"x"}, {"y", "x"}, {"bad"}}}
@@ -43,7 +49,7 @@ func TestJournal(t *testing.T) {
 	a.Answers[3][0] = "z"
 	call("PUT", day, a, 200, &p)
 	call("PUT", day, a, 409, nil)
-	call("PUT", "template", input{Rev: config.Rev, Blocks: blocks[:1]}, 200, nil)
+	call("PUT", "template", input{Rev: config.Rev, Blocks: blocks[:1], Sum: editSum("template")}, 200, nil)
 	app = newAPI(dir)
 	call("GET", day, nil, 200, &p)
 	if len(p.Blocks) != 4 || p.Answers[3][0] != "z" {
@@ -63,7 +69,16 @@ func TestJournal(t *testing.T) {
 	if d.Sum > 100 {
 		t.Fatal(q)
 	}
-	call("PUT", day, input{Rev: p.Rev, Answers: p.Answers}, 200, &p)
+	update := input{Rev: p.Rev, Answers: p.Answers, Sum: d.Sum}
+	call("PUT", day, update, 409, nil)
+	correct := editSum(day)
+	call("DELETE", day, input{Rev: p.Rev, Sum: correct}, 409, nil)
+	update.Sum = 0
+	call("PUT", day, update, 400, nil)
+	update.Sum = correct
+	call("PUT", day, update, 200, &p)
+	update.Rev = p.Rev
+	call("PUT", day, update, 409, nil)
 	call("DELETE", day, d, 409, nil)
 	d.Rev = p.Rev
 	call("DELETE", day, d, 409, nil)
@@ -112,5 +127,31 @@ func TestNote(t *testing.T) {
 	old, err := readPage(path, false)
 	if err != nil || old.Blocks[0].Content != note.Content {
 		t.Fatal("lost note")
+	}
+}
+
+func TestRequired(t *testing.T) {
+	for _, kind := range []string{"text", "radio", "check", "select"} {
+		b := Block{Title: "Title", Kind: kind, Required: true, Options: []string{"ok"}}
+		if kind == "text" {
+			b.Options = []string{}
+		}
+		p := Page{Blocks: []Block{initial().Blocks[1], b}, Answers: [][]string{{"answered"}, {}}}
+		if !validBlocks(p.Blocks) || p.validAnswers() {
+			t.Fatal(kind, "missing required")
+		}
+		p.Answers[1] = []string{"  "}
+		if p.validAnswers() {
+			t.Fatal(kind, "blank")
+		}
+		p.Answers[1] = []string{"ok"}
+		if !p.validAnswers() {
+			t.Fatal(kind, "valid rejected")
+		}
+		p.Blocks[1].Required = false
+		p.Answers[1] = []string{}
+		if !p.validAnswers() {
+			t.Fatal(kind, "optional")
+		}
 	}
 }

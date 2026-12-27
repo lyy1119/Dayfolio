@@ -17,6 +17,7 @@ type API struct {
 	challenges map[string]challenge
 }
 type challenge struct {
+	method string
 	rev    string
 	sum    int
 	expiry time.Time
@@ -33,7 +34,7 @@ func newAPI(dir string) http.Handler {
 	m := http.NewServeMux()
 	m.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) { reply(w, map[string]string{"version": version}) })
 	m.HandleFunc("GET /api/month/{month}", a.month)
-	for _, route := range []string{"GET /api/template", "PUT /api/template", "GET /api/day/{day}", "PUT /api/day/{day}", "POST /api/day/{day}/challenge", "DELETE /api/day/{day}"} {
+	for _, route := range []string{"GET /api/template", "PUT /api/template", "GET /api/day/{day}", "PUT /api/day/{day}", "POST /api/day/{day}/challenge", "POST /api/day/{day}/edit-challenge", "POST /api/template/edit-challenge", "DELETE /api/day/{day}"} {
 		m.HandleFunc(route, a.page)
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -103,12 +104,16 @@ func (a *API) page(w http.ResponseWriter, r *http.Request) {
 		reply(w, p)
 		return
 	case "POST":
-		if p.Answers == nil {
+		if !tpl && p.Answers == nil {
 			http.Error(w, "记录不存在", 404)
 			return
 		}
 		x, y := 1+rand.IntN(50), 1+rand.IntN(50)
-		a.challenges[day] = challenge{p.Rev, x + y, time.Now().Add(2 * time.Minute)}
+		method := "PUT"
+		if r.Pattern == "POST /api/day/{day}/challenge" {
+			method = "DELETE"
+		}
+		a.challenges[day] = challenge{method, p.Rev, x + y, time.Now().Add(2 * time.Minute)}
 		reply(w, []int{x, y})
 		return
 	}
@@ -116,16 +121,18 @@ func (a *API) page(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "内容已在其他页面更新，请刷新后重试", 409)
 		return
 	}
-	if r.Method == "DELETE" {
+	if tpl || p.Answers != nil || r.Method == "DELETE" {
 		c := a.challenges[day]
-		if c.rev != p.Rev || time.Now().After(c.expiry) {
-			http.Error(w, "确认已过期，请重新发起删除", 409)
+		if c.method != r.Method || c.rev != p.Rev || time.Now().After(c.expiry) {
+			http.Error(w, "确认已失效，请取消后重新发起操作", 409)
 			return
 		}
 		if c.sum != in.Sum {
 			http.Error(w, "计算结果有误，请重试", 400)
 			return
 		}
+	}
+	if r.Method == "DELETE" {
 		delete(a.challenges, day)
 		if os.Remove(path) != nil {
 			http.Error(w, "删除失败", 500)
@@ -143,7 +150,7 @@ func (a *API) page(w http.ResponseWriter, r *http.Request) {
 	} else {
 		p.Answers = in.Answers
 		if !p.validAnswers() {
-			http.Error(w, "请至少填写一项并检查选项", 400)
+			http.Error(w, "请完成所有必填项，至少填写一项并检查选项", 400)
 			return
 		}
 	}
@@ -151,5 +158,6 @@ func (a *API) page(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "写入失败，请检查磁盘和权限", 500)
 		return
 	}
+	delete(a.challenges, day)
 	reply(w, p)
 }

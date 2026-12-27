@@ -408,3 +408,12 @@ main.editing {
 .note > :last-child {
   margin-bottom: 0;
 }
+.required {
+  font-size: 12px;
+  font-weight: 500;
+  color: #a43c28;
+  white-space: nowrap;
+  background: #fdf1ea;
+  border-radius: 5px;
+  padding: 1px 6px;
+}

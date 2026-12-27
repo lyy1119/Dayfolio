@@ -78,8 +78,41 @@ function Diary() {
     }
   }
   const [year, m, d] = day.split("-").map(Number);
-  const exists = !!page?.answers;
-  function save() {
+  const exists = !!page && !page.rev.startsWith("new-");
+  const [deleting, setDeleting] = useState(false);
+  function challenge(remove: boolean) {
+    run(async () => {
+      answer("");
+      setDeleting(remove);
+      ask(
+        await api<number[]>(
+          path + (remove ? "/challenge" : "/edit-challenge"),
+          "POST",
+        ),
+      );
+    });
+  }
+  function requestSave() {
+    if (!page) return;
+    if (!editing) {
+      const filled = (i: number) => page.answers?.[i]?.some((v) => v.trim());
+      const missing = page.blocks.findIndex((b, i) => b.required && !filled(i));
+      if (missing >= 0) {
+        document
+          .getElementById("field-" + missing)
+          ?.scrollIntoView({ block: "center", behavior: "smooth" });
+        message.warning("请填写「" + page.blocks[missing].title + "」");
+        return;
+      }
+      if (!page.blocks.some((_, i) => filled(i))) {
+        message.warning("请至少填写一项");
+        return;
+      }
+    }
+    if (editing || exists) challenge(false);
+    else save();
+  }
+  function save(sum?: number) {
     if (!page) return;
     const body = editing
       ? {
@@ -92,7 +125,8 @@ function Diary() {
         }
       : { rev: page.rev, answers: page.answers };
     run(async () => {
-      const saved = await api<Page>(path, "PUT", body);
+      const saved = await api<Page>(path, "PUT", { ...body, sum });
+      ask(undefined);
       load(saved);
       mark(false);
       if (!editing) updateMonth((v) => v + 1);
@@ -183,7 +217,7 @@ function Diary() {
                   />
                 ) : (
                   page.blocks.map((b, i) => (
-                    <section key={i}>
+                    <section key={i} id={"field-" + i}>
                       {b.kind !== "note" && (
                         <h3>
                           <em>
@@ -194,6 +228,7 @@ function Diary() {
                             )}
                           </em>
                           {b.title}
+                          {b.required && <span className="required">必填</span>}
                         </h3>
                       )}
                       <Field
@@ -212,18 +247,13 @@ function Diary() {
                 )}
               </ConfigProvider>
               <footer>
-                {!editing && page.rev && !page.rev.startsWith("new-") ? (
+                {!editing && exists ? (
                   <Button
                     danger
                     type="text"
                     disabled={busy}
                     icon={<DeleteOutlined />}
-                    onClick={() =>
-                      run(async () => {
-                        answer("");
-                        ask(await api<number[]>(path + "/challenge", "POST"));
-                      })
-                    }
+                    onClick={() => challenge(true)}
                   >
                     删除记录
                   </Button>
@@ -236,7 +266,7 @@ function Diary() {
                   disabled={!dirty}
                   type="primary"
                   icon={<SaveOutlined />}
-                  onClick={save}
+                  onClick={requestSave}
                 >
                   {editing ? "保存模板" : "保存记录"}
                 </Button>
@@ -250,22 +280,37 @@ function Diary() {
       </div>
       <Modal
         open={!!question}
-        title={"删除 " + day + " 的记录？"}
+        title={
+          deleting
+            ? "删除 " + day + " 的记录？"
+            : editing
+              ? "确认修改复盘模板？"
+              : "确认修改 " + day + " 的记录？"
+        }
         onCancel={() => !busy && ask(undefined)}
-        okText="永久删除"
-        okButtonProps={{ danger: true, disabled: !sum }}
+        okText={deleting ? "永久删除" : "确认修改"}
+        okButtonProps={{ danger: deleting, disabled: !sum }}
         confirmLoading={busy}
         onOk={() =>
-          run(async () => {
-            await api(path, "DELETE", { rev: page?.rev, sum: Number(sum) });
-            ask(undefined);
-            mark(false);
-            reload((v) => v + 1);
-            message.success("记录已删除");
-          })
+          !deleting
+            ? save(Number(sum))
+            : run(async () => {
+                await api(path, "DELETE", { rev: page?.rev, sum: Number(sum) });
+                ask(undefined);
+                mark(false);
+                reload((v) => v + 1);
+                message.success("记录已删除");
+              })
         }
       >
-        <p>删除后无法恢复。请在两分钟内输入计算结果。</p>
+        <p>
+          {deleting
+            ? "删除后无法恢复。"
+            : editing
+              ? "现有记录将保留原模板。"
+              : "保存后将覆盖当天的原记录。"}
+          请在两分钟内输入计算结果。
+        </p>
         <Input
           inputMode="numeric"
           prefix={question?.join(" + ") + " = "}

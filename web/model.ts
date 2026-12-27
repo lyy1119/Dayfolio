@@ -6,6 +6,7 @@ export const kinds = {
   select: "下拉菜单",
 };
 export type Block = {
+  required?: boolean;
   content?: string;
   title: string;
   kind: keyof typeof kinds;

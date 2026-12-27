@@ -132,6 +132,7 @@ export function Editor({
                   onChange={(kind) =>
                     change({
                       kind,
+                      required: kind === "note" ? false : b.required,
                       content: kind === "note" ? b.content : undefined,
                       options:
                         kind === "text" || kind === "note"
@@ -177,6 +178,14 @@ export function Editor({
               value={b.title}
               onChange={(e) => change({ title: e.target.value })}
             />
+            {b.kind !== "note" && (
+              <Checkbox
+                checked={!!b.required}
+                onChange={(e) => change({ required: e.target.checked })}
+              >
+                必填
+              </Checkbox>
+            )}
             {b.kind === "note" ? (
               <>
                 <small>正文支持 Markdown，仅在模板中可编辑</small>
