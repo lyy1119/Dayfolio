@@ -4,6 +4,7 @@ import {
   Radio,
   Checkbox,
   Select,
+  Segmented,
   Space,
   Popconfirm,
 } from "antd";
@@ -58,6 +59,7 @@ export function Field({
 }) {
   const v = value[0],
     single = (x: string) => onChange(x ? [x] : []);
+  const layout = b.vertical ? "vertical-options" : undefined;
   switch (b.kind) {
     case "note":
       return <Note block={b} />;
@@ -86,6 +88,7 @@ export function Field({
     case "radio":
       return (
         <Radio.Group
+          className={layout}
           value={v}
           optionType="button"
           buttonStyle="solid"
@@ -95,7 +98,12 @@ export function Field({
       );
     case "check":
       return (
-        <Checkbox.Group options={b.options} value={value} onChange={onChange} />
+        <Checkbox.Group
+          className={layout}
+          options={b.options}
+          value={value}
+          onChange={onChange}
+        />
       );
   }
 }
@@ -132,6 +140,10 @@ export function Editor({
                   onChange={(kind) =>
                     change({
                       kind,
+                      vertical:
+                        kind === "radio" || kind === "check"
+                          ? b.vertical
+                          : undefined,
                       required: kind === "note" ? false : b.required,
                       content: kind === "note" ? b.content : undefined,
                       options:
@@ -179,12 +191,25 @@ export function Editor({
               onChange={(e) => change({ title: e.target.value })}
             />
             {b.kind !== "note" && (
-              <Checkbox
-                checked={!!b.required}
-                onChange={(e) => change({ required: e.target.checked })}
-              >
-                必填
-              </Checkbox>
+              <div className="row option-settings">
+                <Checkbox
+                  checked={!!b.required}
+                  onChange={(e) => change({ required: e.target.checked })}
+                >
+                  必填
+                </Checkbox>
+                {(b.kind === "radio" || b.kind === "check") && (
+                  <Space>
+                    <small>选项排版</small>
+                    <Segmented
+                      aria-label="选项排版"
+                      options={["横向", "竖向"]}
+                      value={b.vertical ? "竖向" : "横向"}
+                      onChange={(v) => change({ vertical: v === "竖向" })}
+                    />
+                  </Space>
+                )}
+              </div>
             )}
             {b.kind === "note" ? (
               <>
