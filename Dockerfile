@@ -1,5 +1,6 @@
 FROM scratch
-COPY --chmod=755 app /app
+ARG TARGETARCH
+COPY --chmod=755 ${TARGETARCH}/app /app
 COPY web-dist/ /web/dist/
 COPY --chown=65532:65532 data/ /data/
 USER 65532:65532

@@ -12,7 +12,9 @@
 
 单用户，无登录。**只向可信的 VPN 设备开放**，能访问服务的人就能查看、修改和删除整个日册。默认监听本机。请勿把数据目录放进静态目录。
 
-在 [Actions](https://github.com/lyy1119/Dayfolio/actions/workflows/build.yml) 的成功构建中下载相应平台产物，解开 Actions 外层压缩包，再解开系统包。也可在发布后从 Releases 下载。Linux 运行 ./app，Windows 运行 app.exe，保留同级 web/dist。浏览器打开 http://127.0.0.1:8080 。
+本地合并下载包内的系统包和 Web 包也需分别解压。
+
+在 [Actions](https://github.com/lyy1119/Dayfolio/actions/workflows/build.yml) 的成功构建中分别下载对应平台的 pkg 和 web-dist。解开 Actions 外层压缩包，再解开系统包。也可从 Releases 下载系统包和 Dayfolio-版本-web.zip。将前端内容解压到程序旁的 web/dist，确认 web/dist/index.html 存在。Linux 运行 ./app，Windows 运行 app.exe。浏览器打开 http://127.0.0.1:8080 。
 
 ```sh
 ./app -addr 127.0.0.1:8080 -data ./data -web ./web/dist
@@ -21,6 +23,8 @@
 直接通过 VPN 访问时，将监听地址换成服务器的 VPN 地址。要在手机安装 PWA，建议在 VPN 内用受信任的 HTTPS 反代至本机服务。单独部署 web-dist 时将文件放在站点根目录，同源代理 /api/，保留路径和 X-Dayfolio 请求头。PWA 仅缓存界面，读写需要连接服务端。静态包仍需要 Go 服务。
 
 ## Docker
+
+独立的 Docker multi-arch 任务将 linux/amd64 和 linux/arm64 合并为一个 OCI 镜像，普通构建可下载 docker-multiarch 产物。版本标签构建成功后可用 `docker pull ghcr.io/lyy1119/dayfolio:版本标签`，稳定版本同时更新 `ghcr.io/lyy1119/dayfolio:latest`。将下方运行命令的镜像名换成该地址即可自动选择架构。首次发布前请使用离线包。
 
 Linux 构建产物同时包含对应 CPU 的 Docker 镜像 tar。以下示例使用本地开发包，Actions 产物将 dev 替换为实际版本，ARM64 将 amd64 换成 arm64。以 docker load 输出的镜像名为准。
 

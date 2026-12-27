@@ -17,14 +17,14 @@ flowchart TD
 
 ## 构建与恢复（2026-12-28）
 
-普通构建用分支及短 SHA，标签构建使用完整标签。Go 用 main.version，Vite 用 VITE_APP_VERSION。四个平台包包含 app 或 app.exe 和 web/dist。Linux 两个任务额外通过 Buildx 导出独立镜像。web-dist 为独立静态资源。仅推送位于 main 历史上的版本标签才创建 Release，合并 docs/release-notes 下的版本说明与模板，附加 SHA256SUMS.txt。无自动部署或镜像推送。
+普通构建用分支及短 SHA，标签构建使用完整标签。Go 用 main.version，Vite 用 VITE_APP_VERSION。四个平台包只包含 app 或 app.exe，前端单独发布为 Web ZIP。Linux 两个任务额外通过 Buildx 导出独立镜像。web-dist 为独立静态资源。仅推送位于 main 历史上的版本标签才创建 Release，合并 docs/release-notes 下的版本说明与模板，附加 SHA256SUMS.txt。独立 docker 任务合并为双架构 OCI 镜像，校验索引后仅在正式标签流程推送至 GHCR。无自动部署。
 
 本机构建 Linux 镜像示例，以下命令在仓库根目录执行，按需更改架构。Dockerfile 只接受预编译目录作为上下文，确保 data 为空。
 
 ```sh
 (cd web && npm ci && npm run build)
-mkdir -p build/context/data
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o build/context/app .
+mkdir -p build/context/data build/context/amd64
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o build/context/amd64/app .
 cp -R web/dist build/context/web-dist
 docker buildx build --platform linux/amd64 --load -t dayfolio:dev-amd64 -f Dockerfile build/context
 ```

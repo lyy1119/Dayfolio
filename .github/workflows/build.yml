@@ -124,17 +124,19 @@ jobs:
           mkdir -p build
           CGO_ENABLED=0 GOOS="$TARGET_OS" GOARCH="$TARGET_ARCH" go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "build/app$BIN_EXT" .
       - uses: actions/download-artifact@v7
+        if: matrix.os == 'linux'
         with:
           name: web-dist
           path: build/web-dist
       - name: Archive release-ready package
         shell: bash
         run: |
-          python scripts/ci/package.py --binary "build/app$BIN_EXT" --stem "$PROJECT_NAME-$VERSION-$TARGET_OS-$TARGET_ARCH" --os "$TARGET_OS" --web build/web-dist
+          python scripts/ci/package.py --binary "build/app$BIN_EXT" --stem "$PROJECT_NAME-$VERSION-$TARGET_OS-$TARGET_ARCH" --os "$TARGET_OS"
       - name: Save Docker image
         if: matrix.os == 'linux'
         run: |
-          mkdir -p build/data
+          mkdir -p build/data "build/$TARGET_ARCH"
+          cp build/app "build/$TARGET_ARCH/app"
           docker buildx build --platform "linux/$TARGET_ARCH" -f Dockerfile -t "dayfolio:$VERSION-$TARGET_ARCH" --output "type=docker,dest=packages/$PROJECT_NAME-$VERSION-docker-$TARGET_ARCH.tar" build
           if [[ "$TARGET_ARCH" == amd64 ]]; then
             docker load -i "packages/$PROJECT_NAME-$VERSION-docker-amd64.tar"
@@ -148,8 +150,79 @@ jobs:
           path: packages/*
           retention-days: 14
           if-no-files-found: error
-  release:
+  docker:
+    name: Docker multi-arch (linux/amd64 + linux/arm64)
     needs: [check-ref, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.check-ref.outputs.version }}
+      PUBLISH: ${{ needs.check-ref.outputs.release }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: pkg-*-linux-*
+          merge-multiple: true
+          path: packages
+      - uses: actions/download-artifact@v7
+        with:
+          name: web-dist
+          path: context/web-dist
+      - name: Prepare both Linux binaries
+        run: |
+          set -euo pipefail
+          mkdir -p context/data
+          for arch in amd64 arm64; do
+            mkdir -p "unpacked/$arch"
+            tar -xzf "packages/Dayfolio-$VERSION-linux-$arch.tar.gz" -C "unpacked/$arch"
+            mkdir -p "context/$arch"
+            cp "unpacked/$arch/app" "context/$arch/app"
+          done
+          test -f context/web-dist/index.html
+      - uses: docker/setup-buildx-action@v3
+      - name: Build multi-platform OCI image
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+          docker buildx build --platform linux/amd64,linux/arm64 \
+            --provenance=false \
+            --tag "$image:$VERSION" --output type=oci,dest=dayfolio.oci.tar \
+            -f Dockerfile context
+      - name: Verify both platforms in the image index
+        run: |
+          mkdir layout
+          tar -xf dayfolio.oci.tar -C layout
+          python scripts/ci/check_index.py layout
+      - uses: actions/upload-artifact@v6
+        with:
+          name: docker-multiarch-${{ needs.check-ref.outputs.version }}
+          path: dayfolio.oci.tar
+          retention-days: 14
+          if-no-files-found: error
+      - name: Publish verified multi-arch image to GHCR
+        if: env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if ! command -v skopeo >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y skopeo
+          fi
+          printf '%s' "$GH_TOKEN" | skopeo login --username "$GITHUB_ACTOR" --password-stdin ghcr.io
+          skopeo copy --all oci:layout "docker://$IMAGE:$VERSION"
+          if [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            skopeo copy --all oci:layout "docker://$IMAGE:latest"
+          fi
+          skopeo inspect --raw "docker://$IMAGE:$VERSION" | jq -e '[.manifests[].platform.architecture] | sort == ["amd64","arm64"]'
+  release:
+    needs: [check-ref, build, docker]
     if: needs.check-ref.outputs.release == 'true' && github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
