@@ -1,0 +1,9 @@
+services:
+  dayfolio:
+    image: ghcr.io/lyy1119/dayfolio:latest
+    container_name: dayfolio
+    restart: unless-stopped
+    ports:
+      - "IP:PORT:8080"
+    volumes:
+      - ./data:/data # storage at the same path
