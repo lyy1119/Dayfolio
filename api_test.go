@@ -155,3 +155,28 @@ func TestRequired(t *testing.T) {
 		}
 	}
 }
+
+func TestOptionLayout(t *testing.T) {
+	p := initial()
+	if p.Blocks[0].Vertical || p.Blocks[2].Vertical {
+		t.Fatal("expected horizontal default")
+	}
+	p.Blocks[2].Vertical = true
+	p.Answers = [][]string{{"不错"}, {}, {"学习"}, {}}
+	path := filepath.Join(t.TempDir(), "page.json")
+	if err := save(path, &p); err != nil {
+		t.Fatal(err)
+	}
+	old, err := readPage(path, false)
+	if err != nil || old.Blocks[0].Vertical || !old.Blocks[2].Vertical {
+		t.Fatal("per-block layout lost", err)
+	}
+	p.Blocks[0].Vertical = true
+	if !validBlocks(p.Blocks) {
+		t.Fatal("vertical radio rejected")
+	}
+	p.Blocks[1].Vertical = true
+	if validBlocks(p.Blocks) {
+		t.Fatal("vertical text accepted")
+	}
+}

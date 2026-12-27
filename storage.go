@@ -13,6 +13,7 @@ import (
 )
 
 type Block struct {
+	Vertical bool     `json:"vertical,omitempty"`
 	Required bool     `json:"required,omitempty"`
 	Content  string   `json:"content,omitempty"`
 	Title    string   `json:"title"`
@@ -39,6 +40,9 @@ func validBlocks(bs []Block) bool {
 	}
 	hasInput := false
 	for _, b := range bs {
+		if b.Vertical && b.Kind != "check" && b.Kind != "radio" {
+			return false
+		}
 		if b.Kind == "note" {
 			if b.Required || strings.TrimSpace(b.Content) == "" || b.Options == nil || len(b.Options) > 0 {
 				return false

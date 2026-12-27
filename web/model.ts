@@ -7,6 +7,7 @@ export const kinds = {
 };
 export type Block = {
   required?: boolean;
+  vertical?: boolean;
   content?: string;
   title: string;
   kind: keyof typeof kinds;
