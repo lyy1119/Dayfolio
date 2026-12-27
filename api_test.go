@@ -34,7 +34,7 @@ func TestJournal(t *testing.T) {
 	call("GET", "day/2023-02-29", nil, 400, nil)
 	call("GET", day, nil, 200, &p)
 	call("GET", "template", nil, 200, &config)
-	blocks := []Block{{"text", "text", []string{}}, {"single", "radio", []string{"x"}}, {"multi", "check", []string{"x", "y"}}, {"drop", "select", []string{"z"}}}
+	blocks := []Block{{Title: "text", Kind: "text", Options: []string{}}, {Title: "single", Kind: "radio", Options: []string{"x"}}, {Title: "multi", Kind: "check", Options: []string{"x", "y"}}, {Title: "drop", Kind: "select", Options: []string{"z"}}}
 	call("PUT", "template", input{Rev: config.Rev, Blocks: blocks}, 200, &config)
 	call("PUT", day, input{Rev: p.Rev}, 409, nil)
 	call("GET", day, nil, 200, &p)
@@ -88,5 +88,29 @@ func TestRejectCrossOriginForm(t *testing.T) {
 	newAPI(t.TempDir()).ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/day/2024-02-29/challenge", nil))
 	if w.Code != 403 {
 		t.Fatal(w.Code)
+	}
+}
+
+func TestNote(t *testing.T) {
+	note := Block{Kind: "note", Content: "**说明**", Options: []string{}}
+	if validBlocks([]Block{note}) {
+		t.Fatal("missing question")
+	}
+	p := Page{Blocks: []Block{note, initial().Blocks[1]}, Answers: [][]string{{}, {"answer"}}}
+	if !validBlocks(p.Blocks) || !p.validAnswers() {
+		t.Fatal("valid note rejected")
+	}
+	p.Answers[0] = []string{"modified"}
+	if p.validAnswers() {
+		t.Fatal("writable note")
+	}
+	path := filepath.Join(t.TempDir(), "day.json")
+	p.Answers[0] = []string{}
+	if err := save(path, &p); err != nil {
+		t.Fatal(err)
+	}
+	old, err := readPage(path, false)
+	if err != nil || old.Blocks[0].Content != note.Content {
+		t.Fatal("lost note")
 	}
 }

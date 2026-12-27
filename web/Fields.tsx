@@ -14,6 +14,39 @@ import {
   PlusOutlined,
 } from "@ant-design/icons";
 import { Block, kinds } from "./model";
+import { lazy, Suspense, memo } from "react";
+const Markdown = lazy(() =>
+  import("react-markdown").catch(() => ({
+    default: ({ children }: { children?: string | null }) => (
+      <div style={{ whiteSpace: "pre-wrap" }}>{children}</div>
+    ),
+  })),
+);
+export const Note = memo(function Note({ block }: { block: Block }) {
+  return (
+    <div className="note">
+      {block.title.trim() && <div className="noteTitle">{block.title}</div>}
+      <Suspense fallback={block.content}>
+        <Markdown
+          skipHtml
+          disallowedElements={["img"]}
+          components={{
+            a: ({ href, children }) =>
+              href ? (
+                <a href={href} target="_blank" rel="noopener noreferrer">
+                  {children}
+                </a>
+              ) : (
+                <>{children}</>
+              ),
+          }}
+        >
+          {block.content}
+        </Markdown>
+      </Suspense>
+    </div>
+  );
+});
 export function Field({
   b,
   value,
@@ -26,6 +59,8 @@ export function Field({
   const v = value[0],
     single = (x: string) => onChange(x ? [x] : []);
   switch (b.kind) {
+    case "note":
+      return <Note block={b} />;
     case "text":
       return (
         <Input.TextArea
@@ -97,8 +132,9 @@ export function Editor({
                   onChange={(kind) =>
                     change({
                       kind,
+                      content: kind === "note" ? b.content : undefined,
                       options:
-                        kind === "text"
+                        kind === "text" || kind === "note"
                           ? []
                           : b.options.length
                             ? b.options
@@ -123,7 +159,7 @@ export function Editor({
                   icon={<ArrowDownOutlined />}
                 />
                 <Popconfirm
-                  title="从模板移除此题？"
+                  title="从模板移除此块？"
                   onConfirm={() => set(blocks.filter((_, j) => j !== i))}
                 >
                   <Button
@@ -137,21 +173,34 @@ export function Editor({
               </div>
             </div>
             <Input
-              placeholder="题目标题"
+              placeholder={b.kind === "note" ? "说明标题（可选）" : "题目标题"}
               value={b.title}
               onChange={(e) => change({ title: e.target.value })}
             />
-            {b.kind !== "text" && (
+            {b.kind === "note" ? (
               <>
-                <small>选项，每行一个</small>
+                <small>正文支持 Markdown，仅在模板中可编辑</small>
                 <Input.TextArea
-                  autoSize={{ minRows: 2 }}
-                  value={b.options.join("\n")}
-                  onChange={(e) =>
-                    change({ options: e.target.value.split("\n") })
-                  }
+                  placeholder="输入说明内容"
+                  autoSize={{ minRows: 3 }}
+                  value={b.content || ""}
+                  onChange={(e) => change({ content: e.target.value })}
                 />
+                {b.content && <Note block={b} />}
               </>
+            ) : (
+              b.kind !== "text" && (
+                <>
+                  <small>选项，每行一个</small>
+                  <Input.TextArea
+                    autoSize={{ minRows: 2 }}
+                    value={b.options.join("\n")}
+                    onChange={(e) =>
+                      change({ options: e.target.value.split("\n") })
+                    }
+                  />
+                </>
+              )
             )}
           </section>
         );
@@ -164,7 +213,7 @@ export function Editor({
           set([...blocks, { title: "", kind: "text", options: [] }])
         }
       >
-        添加题目
+        添加功能块
       </Button>
     </>
   );

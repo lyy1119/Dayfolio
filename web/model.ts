@@ -1,10 +1,12 @@
 export const kinds = {
+  note: "说明文本",
   text: "文本框",
   radio: "单选框",
   check: "复选框",
   select: "下拉菜单",
 };
 export type Block = {
+  content?: string;
   title: string;
   kind: keyof typeof kinds;
   options: string[];

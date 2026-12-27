@@ -184,10 +184,18 @@ function Diary() {
                 ) : (
                   page.blocks.map((b, i) => (
                     <section key={i}>
-                      <h3>
-                        <em>{pad(i + 1)}</em>
-                        {b.title}
-                      </h3>
+                      {b.kind !== "note" && (
+                        <h3>
+                          <em>
+                            {pad(
+                              page.blocks
+                                .slice(0, i + 1)
+                                .filter((v) => v.kind !== "note").length,
+                            )}
+                          </em>
+                          {b.title}
+                        </h3>
+                      )}
                       <Field
                         b={b}
                         value={page.answers?.[i] || []}

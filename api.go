@@ -136,7 +136,7 @@ func (a *API) page(w http.ResponseWriter, r *http.Request) {
 	}
 	if tpl {
 		if !validBlocks(in.Blocks) {
-			http.Error(w, "请设置 1 至 100 道题，填写标题和不重复的选项", 400)
+			http.Error(w, "最多 100 个块，至少一道可填写的问题。请检查题目标题、选项和说明正文", 400)
 			return
 		}
 		p.Blocks = in.Blocks

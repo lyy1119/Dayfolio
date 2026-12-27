@@ -356,3 +356,55 @@ main.editing {
     margin: 0;
   }
 }
+.note {
+  background: #f1f7f2;
+  padding: 14px 18px;
+  border-radius: 10px;
+  border-left: 3px solid #60987a;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.note .noteTitle {
+  font-weight: 600;
+  color: #20694f;
+}
+.note :is(h1, h2, h3, h4, h5, h6) {
+  display: block;
+  font-size: 17px;
+  margin: 10px 0;
+}
+.note p,
+.note em,
+.note small,
+.note strong {
+  font: inherit;
+  color: inherit;
+  padding: 0;
+  background: none;
+}
+.note strong {
+  font-weight: 700;
+}
+.note em {
+  font-style: italic;
+}
+.note blockquote {
+  border-left: 3px solid #a4c7b0;
+  margin: 8px 0;
+  padding-left: 12px;
+  color: #547463;
+}
+.note pre {
+  overflow: auto;
+}
+.note code {
+  background: #e2eee5;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+.note > :first-child {
+  margin-top: 0;
+}
+.note > :last-child {
+  margin-bottom: 0;
+}

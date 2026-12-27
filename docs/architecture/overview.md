@@ -20,7 +20,7 @@
 所有路径以 /api/ 开头，写请求附 X-Dayfolio 值 1。无登录和跨域授权。错误为纯文本，写入正文上限 8 MiB。
 
 - GET health 返回版本。GET month/YYYY-MM 返回排序后的日期字符串数组，只读取该月目录的合法日期文件名。
-- GET template 和 GET day/YYYY-MM-DD 返回 rev、blocks 和 answers。每个 block 有 title、kind、options。kind 取 text、radio、check 或 select。answers 为按题目顺序排列的字符串数组列表，空答案为 []，未建记录和模板为 null。
+- GET template 和 GET day/YYYY-MM-DD 返回 rev、blocks 和 answers。每个 block 有 title、kind、options。kind 取 text、radio、check、select 或 note。note 的 content 为只读 Markdown 正文，标题可空，选项和对应答案必须为 []。answers 为按题目顺序排列的字符串数组列表，空答案为 []，未建记录和模板为 null。
 - PUT template 提交 rev 和 blocks。PUT day/YYYY-MM-DD 提交 rev 和 answers，服务端决定题目。新建时校验当前模板版本，编辑时校验原记录版本。版本冲突返回 409，先自行复制未保存内容再刷新。
 - POST day/YYYY-MM-DD/challenge 返回两个加数。DELETE day/YYYY-MM-DD 提交 rev 和数值 sum，成功返回 204。每日期最新挑战有效，重启后失效。
 

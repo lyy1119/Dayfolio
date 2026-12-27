@@ -13,6 +13,7 @@ import (
 )
 
 type Block struct {
+	Content string   `json:"content,omitempty"`
 	Title   string   `json:"title"`
 	Kind    string   `json:"kind"`
 	Options []string `json:"options"`
@@ -25,17 +26,28 @@ type Page struct {
 
 func initial() Page {
 	return Page{"initial", []Block{
-		{"今天的状态如何？", "radio", []string{"很棒", "不错", "一般", "有点累", "低落"}},
-		{"今天最值得记录的事", "text", []string{}},
-		{"今天完成了哪些事？", "check", []string{"学习", "工作", "运动", "阅读", "休息"}},
-		{"明天最重要的一件事", "text", []string{}},
+		{Title: "今天的状态如何？", Kind: "radio", Options: []string{"很棒", "不错", "一般", "有点累", "低落"}},
+		{Title: "今天最值得记录的事", Kind: "text", Options: []string{}},
+		{Title: "今天完成了哪些事？", Kind: "check", Options: []string{"学习", "工作", "运动", "阅读", "休息"}},
+		{Title: "明天最重要的一件事", Kind: "text", Options: []string{}},
 	}, nil}
 }
 func validBlocks(bs []Block) bool {
 	if len(bs) == 0 || len(bs) > 100 {
 		return false
 	}
+	hasInput := false
 	for _, b := range bs {
+		if b.Kind == "note" {
+			if strings.TrimSpace(b.Content) == "" || b.Options == nil || len(b.Options) > 0 {
+				return false
+			}
+			continue
+		}
+		hasInput = true
+		if b.Content != "" {
+			return false
+		}
 		if strings.TrimSpace(b.Title) == "" || b.Options == nil {
 			return false
 		}
@@ -60,7 +72,7 @@ func validBlocks(bs []Block) bool {
 			seen[s] = true
 		}
 	}
-	return true
+	return hasInput
 }
 func (p Page) validAnswers() bool {
 	if len(p.Answers) != len(p.Blocks) {
@@ -69,7 +81,7 @@ func (p Page) validAnswers() bool {
 	anyAnswer := false
 	for i, b := range p.Blocks {
 		a := p.Answers[i]
-		if a == nil || b.Kind != "check" && len(a) > 1 {
+		if a == nil || b.Kind == "note" && len(a) != 0 || b.Kind != "check" && len(a) > 1 {
 			return false
 		}
 		for j, v := range a {
