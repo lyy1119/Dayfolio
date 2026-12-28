@@ -30,3 +30,7 @@ docker buildx build --platform linux/amd64 --load -t dayfolio:dev-amd64 -f Docke
 ```
 
 参数、网络、卷和备份见 [README](../../README.md)。升级前停服并备份数据，替换整套程序与静态资源或使用新镜像挂载原卷。访问 /api/health、月历和一篇历史记录确认。需回退时停服、保留现状副本，再恢复旧程序和与之匹配的备份。
+
+## 构建产物清理
+
+Actions 按构建批次保留最近 3 次产物（含本次），所有分支、标签和 PR 共用名额。单份产物最长保留 14 天，Release 附件不受影响。 `cleanup.yml` 在构建开始和结束时分别检查，按启动时间排序，只删除 `build.yml` 已结束批次的旧产物。并行构建期间可能暂时超过 3 批。
