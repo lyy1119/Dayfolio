@@ -34,3 +34,7 @@ docker buildx build --platform linux/amd64 --load -t dayfolio:dev-amd64 -f Docke
 ## 构建产物清理
 
 Actions 按构建批次保留最近 3 次产物（含本次），所有分支、标签和 PR 共用名额。单份产物最长保留 14 天，Release 附件不受影响。 `cleanup.yml` 在构建开始和结束时分别检查，按启动时间排序，只删除 `build.yml` 已结束批次的旧产物。并行构建期间可能暂时超过 3 批。
+
+## 路径代理验证（2026-12-28）
+
+直连根目录与路径挂载使用相同 Web Dist。以 /app/dayfolio/ 为例，反代把该目录下的请求去掉前缀再交给 Go，保留查询参数和 X-Dayfolio。入口建议由代理补齐末尾斜杠。检查应用目录下的 api/health、manifest.webmanifest、sw.js 及图标。浏览器中确认 Worker 的 scope 为应用目录，断网重载只显示界面，恢复网络后再读取数据。AuthDock 的默认 CSP 会阻止浏览器加载安装清单，集成入口无需放宽策略。独立安装请使用直连 HTTPS 入口。

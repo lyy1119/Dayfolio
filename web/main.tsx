@@ -138,7 +138,7 @@ function Diary() {
       <header>
         <nav>
           <div className="brand">
-            <img src="/book.svg" width="36" alt="" />
+            <img src="./book.svg" width="36" alt="" />
             Dayfolio
           </div>
           <div className="tabs">
@@ -341,4 +341,4 @@ createRoot(document.getElementById("root")!).render(
   </ConfigProvider>,
 );
 if (import.meta.env.PROD && "serviceWorker" in navigator)
-  navigator.serviceWorker.register("/sw.js").catch(console.warn);
+  navigator.serviceWorker.register("./sw.js").catch(console.warn);

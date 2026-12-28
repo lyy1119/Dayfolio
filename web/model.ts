@@ -19,7 +19,7 @@ export async function api<T>(
   method = "GET",
   body?: unknown,
 ): Promise<T> {
-  const res = await fetch("/api/" + path, {
+  const res = await fetch("./api/" + path, {
     method,
     headers: { "X-Dayfolio": "1", "Content-Type": "application/json" },
     body: JSON.stringify(body),
