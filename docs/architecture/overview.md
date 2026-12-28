@@ -28,4 +28,4 @@
 
 ## 挂载路径与离线缓存（2026-12-28）
 
-Vite 使用相对 base，入口页、图标、API、动态模块、Manifest 和 Worker 均以应用目录为基准。Markdown 中的作者链接保留浏览器原有解析语义。Manifest 的 id、start_url 与 scope 相对清单目录解析。Worker 按注册作用域隔离缓存，只处理本目录的入口、静态资源与图标。认证跳转和 API 响应不写入缓存。升级时仅根目录安装会清理旧的 dayfolio-shell-v1。
+Vite 使用相对 base，入口页、图标、API、动态模块、Manifest 和 Worker 均以应用目录为基准。Markdown 中的作者链接保留浏览器原有解析语义。Manifest 的 start_url 与 scope 相对清单目录解析，省略 id 以沿用各自的启动地址。Worker 按注册作用域隔离缓存，只处理本目录的入口、静态资源与图标。认证跳转和 API 响应不写入缓存。升级时仅根目录安装会清理旧的 dayfolio-shell-v1。
