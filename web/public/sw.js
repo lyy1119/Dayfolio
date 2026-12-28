@@ -1,49 +1,67 @@
-const cacheName = "dayfolio-shell-v1";
-self.addEventListener("install", (e) =>
-  e.waitUntil(
+// Cache Storage is shared by the entire origin, including other Dayfolio mounts.
+const home = new URL(self.registration.scope);
+const cacheName = "dayfolio-shell-v2:" + home.pathname;
+const assets = new URL("assets/", home).href;
+const icons = ["book.svg", "192.png", "512.png", "manifest.webmanifest"].map(
+  (name) => new URL(name, home).href,
+);
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
     (async () => {
-      const c = await caches.open(cacheName);
-      const page = await fetch("/", { cache: "reload" });
-      if (!page.ok) throw Error();
+      const page = await fetch(home, { cache: "reload", redirect: "error" });
+      if (!page.ok) throw Error("Cannot load Dayfolio");
       const html = await page.clone().text();
-      await c.addAll([
-        "/book.svg",
-        "/192.png",
-        "/512.png",
-        "/manifest.webmanifest",
-        ...Array.from(html.matchAll(/"(\/assets\/[^"]+)"/g), (m) => m[1]),
-      ]);
-      await c.put("/", page);
+      const files = Array.from(
+        html.matchAll(/(?:src|href)="([^"]+)"/g),
+        (match) => new URL(match[1], home).href,
+      ).filter((url) => url.startsWith(assets));
+      if (!files.length) throw Error("Dayfolio assets missing");
+      const cache = await caches.open(cacheName);
+      await cache.addAll(
+        [...new Set([...icons, ...files])].map(
+          (url) => new Request(url, { redirect: "error" }),
+        ),
+      );
+      await cache.put(home.href, page);
       await self.skipWaiting();
     })(),
-  ),
-);
-self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
-self.addEventListener("fetch", (e) => {
-  const r = e.request,
-    u = new URL(r.url);
-  if (
-    r.method !== "GET" ||
-    u.origin !== location.origin ||
-    !(
-      u.pathname === "/" ||
-      u.pathname.startsWith("/assets/") ||
-      ["/book.svg", "/manifest.webmanifest", "/192.png", "/512.png"].includes(
-        u.pathname,
-      )
-    )
-  )
-    return;
-  e.respondWith(
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
     (async () => {
-      const c = await caches.open(cacheName);
+      if (home.pathname === "/") await caches.delete("dayfolio-shell-v1");
+      await self.clients.claim();
+    })(),
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  const url = new URL(request.url);
+  const entry = url.origin === home.origin && url.pathname === home.pathname;
+  if (
+    request.method !== "GET" ||
+    !(entry || request.url.startsWith(assets) || icons.includes(request.url))
+  ) return;
+
+  event.respondWith(
+    (async () => {
+      const cache = await caches.open(cacheName);
+      const key = entry ? home.href : request;
+      let response;
       try {
-        const res = await fetch(r);
-        if (res.ok) await c.put(r, res.clone());
-        return res;
+        response = await fetch(request);
       } catch {
-        return (await c.match(r)) || Response.error();
+        return (await cache.match(key)) || Response.error();
       }
+      // An expired gateway session may redirect to the portal's login page.
+      if (response.status === 200 && !response.redirected && (!entry || !url.search)) {
+        await cache.put(key, response.clone()).catch(() => {});
+      }
+      return response;
     })(),
   );
 });

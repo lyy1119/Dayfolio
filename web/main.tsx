@@ -1,3 +1,4 @@
+import { appPath } from "./paths";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { App, Button, ConfigProvider, Input, Modal, Alert, Spin } from "antd";
@@ -138,7 +139,7 @@ function Diary() {
       <header>
         <nav>
           <div className="brand">
-            <img src="/book.svg" width="36" alt="" />
+            <img src={appPath("book.svg")} width="36" alt="" />
             Dayfolio
           </div>
           <div className="tabs">
@@ -341,4 +342,4 @@ createRoot(document.getElementById("root")!).render(
   </ConfigProvider>,
 );
 if (import.meta.env.PROD && "serviceWorker" in navigator)
-  navigator.serviceWorker.register("/sw.js").catch(console.warn);
+  navigator.serviceWorker.register(appPath("sw.js")).catch(console.warn);

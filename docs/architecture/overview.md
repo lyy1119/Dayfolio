@@ -25,3 +25,7 @@
 - POST day/YYYY-MM-DD/challenge 返回两个加数。DELETE day/YYYY-MM-DD 提交 rev 和数值 sum，成功返回 204。修改已有日志或保存模板前，向 day/YYYY-MM-DD/edit-challenge 或 template/edit-challenge 发送 POST，PUT 时带上 sum。新建日志无需确认。每个资源只有最新算式有效，绑定操作和修订号，两分钟过期，成功后或重启即失效。
 
 页面切换忽略过期读取。服务端进程内加锁，同目录临时文件写入并同步后重命名。遇到损坏文件拒绝覆盖。更改存储格式时须先增加兼容读取和回归测试。
+
+## 挂载路径与离线缓存（2026-12-28）
+
+Go 根据可信代理提供的 `X-Forwarded-Prefix` 生成入口 HTML 中的 `app-base` 和静态资源地址。前端统一从该标记解析应用内路径，避免从当前页面层级推断挂载点。Markdown 中的作者链接保留浏览器原有解析语义。Manifest 的 start_url 与 scope 相对清单目录解析，省略 id 以沿用各自的启动地址。Worker 按注册作用域隔离缓存，只处理本目录的入口、静态资源与图标。认证跳转和 API 响应不写入缓存。升级时仅根目录安装会清理旧的 dayfolio-shell-v1。
