@@ -1,3 +1,4 @@
+import { appPath } from "./paths";
 export const kinds = {
   note: "说明文本",
   text: "文本框",
@@ -19,7 +20,7 @@ export async function api<T>(
   method = "GET",
   body?: unknown,
 ): Promise<T> {
-  const res = await fetch("./api/" + path, {
+  const res = await fetch(appPath("api/" + path), {
     method,
     headers: { "X-Dayfolio": "1", "Content-Type": "application/json" },
     body: JSON.stringify(body),

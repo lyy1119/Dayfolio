@@ -22,7 +22,7 @@ Actions 按构建批次保留最近 3 次产物（含本次），所有分支、
 ./app -addr 127.0.0.1:8080 -data ./data -web ./web/dist
 ```
 
-直接通过 VPN 访问时，将监听地址换成服务器的 VPN 地址。要在手机安装 PWA，建议在 VPN 内用受信任的 HTTPS 反代至本机服务。可直接使用根目录，也可在 AuthDock 中将子域名留空、路径设为 `app/dayfolio`，从 `/app/dayfolio/` 打开。同一构建无需更改配置。代理应去掉挂载前缀，把页面、静态文件和 API 一并转发，保留 X-Dayfolio 请求头。AuthDock 集成入口用于网页访问，默认 CSP 限制安装清单。需要安装 Dayfolio 时请使用独立 HTTPS 入口。PWA 仅缓存界面，读写需要连接服务端。静态包仍需要 Go 服务。
+直接通过 VPN 访问时，将监听地址换成服务器的 VPN 地址。直接访问根目录无需设置。通过 AuthDock 挂载到 `/app/dayfolio/` 时，将子域名留空，路径填写 `app/dayfolio`。AuthDock 剥离前缀并设置 `X-Forwarded-Prefix: /app/dayfolio`。默认只信任回环地址，跨主机或容器时，在服务端用 `DAYFOLIO_TRUSTED_PROXIES` 指定直接连接的代理 IP 或 CIDR，详见[部署说明](docs/architecture/deployment.md)。 保留 X-Dayfolio 请求头，静态包仍需要 Go 服务。
 
 ## Docker
 
