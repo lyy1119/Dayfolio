@@ -22,11 +22,11 @@ Actions 按构建批次保留最近 3 次产物（含本次），所有分支、
 ./app -addr 127.0.0.1:8080 -data ./data -web ./web/dist
 ```
 
-直接通过 VPN 访问时，将监听地址换成服务器的 VPN 地址。直接访问根目录无需设置。通过 AuthDock 挂载到 `/app/dayfolio/` 时，将子域名留空，路径填写 `app/dayfolio`。AuthDock 剥离前缀并设置 `X-Forwarded-Prefix: /app/dayfolio`。默认只信任回环地址，跨主机或容器时，在服务端用 `DAYFOLIO_TRUSTED_PROXIES` 指定直接连接的代理 IP 或 CIDR，详见[部署说明](docs/architecture/deployment.md)。 保留 X-Dayfolio 请求头，静态包仍需要 Go 服务。
+直接通过 VPN 访问时，将监听地址换成服务器的 VPN 地址。直接访问根目录无需设置。通过 AuthDock 挂载到 `/app/dayfolio/` 时，将子域名留空，路径填写 `app/dayfolio`。AuthDock 剥离前缀并设置 `X-Forwarded-Prefix: /app/dayfolio`。默认接受所有来源的合法前缀，可用 `DAYFOLIO_TRUSTED_PROXIES` 限制来源。前缀不可用时按相对路径加载，请保留入口末尾斜杠，详见[部署说明](docs/architecture/deployment.md)。 保留 X-Dayfolio 请求头，静态包仍需要 Go 服务。
 
 ## Docker
 
-独立的 Docker multi-arch 任务将 linux/amd64 和 linux/arm64 合并为一个 OCI 镜像，普通构建可下载 docker-multiarch 产物。版本标签构建成功后可用 `docker pull ghcr.io/lyy1119/dayfolio:版本标签`，稳定版本同时更新 `ghcr.io/lyy1119/dayfolio:latest`。将下方运行命令的镜像名换成该地址即可自动选择架构。首次发布前请使用离线包。
+独立的 Docker multi-arch 任务将 linux/amd64 和 linux/arm64 合并为一个 OCI 镜像，普通构建可下载 docker-multiarch 产物，Release 同时附带 `dayfolio.oci.tar` 和校验和。版本标签构建成功后可用 `docker pull ghcr.io/lyy1119/dayfolio:版本标签`，稳定版本同时更新 `ghcr.io/lyy1119/dayfolio:latest`。将下方运行命令的镜像名换成该地址即可自动选择架构。首次发布前请使用离线包。
 
 Linux 构建产物同时包含对应 CPU 的 Docker 镜像 tar。以下示例使用本地开发包，Actions 产物将 dev 替换为实际版本，ARM64 将 amd64 换成 arm64。以 docker load 输出的镜像名为准。
 

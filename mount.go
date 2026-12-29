@@ -10,17 +10,18 @@ import (
 	"time"
 )
 
-// Trust the immediate TCP peer only. The proxy must overwrite client headers.
-func trustedProxy(peer string) bool {
+// This policy applies only to URL generation, never to client identity.
+// An explicit allowlist checks the TCP peer, not X-Forwarded-For.
+func allowsMountPrefix(peer string) bool {
+	list, set := os.LookupEnv("DAYFOLIO_TRUSTED_PROXIES")
+	if !set || strings.TrimSpace(list) == "*" {
+		return true
+	}
 	addr, err := netip.ParseAddrPort(peer)
 	if err != nil {
 		return false
 	}
 	ip := addr.Addr().Unmap()
-	list, set := os.LookupEnv("DAYFOLIO_TRUSTED_PROXIES")
-	if !set {
-		return ip.IsLoopback()
-	}
 	for entry := range strings.SplitSeq(list, ",") {
 		entry = strings.TrimSpace(entry)
 		if p, err := netip.ParsePrefix(entry); err == nil && p.Contains(ip) {
@@ -36,14 +37,25 @@ func trustedProxy(peer string) bool {
 // Only literal, unreserved URL segments are accepted in HTML attributes.
 var mountPath = regexp.MustCompile(`^/[a-zA-Z0-9._~-]+(/[a-zA-Z0-9._~-]+)*$`)
 
+// Relative URLs follow the browser's public path even when a proxy has
+// stripped the mount. Only count directories visible to the upstream.
+// Never interpolate an untrusted header or request path into the HTML.
+func relativeBase(r *http.Request) string {
+	depth := strings.Count(strings.TrimPrefix(r.URL.EscapedPath(), "/"), "/")
+	if depth == 0 {
+		return "./"
+	}
+	return strings.Repeat("../", depth)
+}
+
 func appBase(r *http.Request) string {
 	values := r.Header.Values("X-Forwarded-Prefix")
-	if len(values) != 1 || !trustedProxy(r.RemoteAddr) {
-		return "/"
+	if len(values) != 1 || !allowsMountPrefix(r.RemoteAddr) {
+		return relativeBase(r)
 	}
 	prefix := strings.TrimSuffix(values[0], "/")
 	if len(prefix) > 256 || !mountPath.MatchString(prefix) || path.Clean(prefix) != prefix {
-		return "/"
+		return relativeBase(r)
 	}
 	return prefix + "/"
 }

@@ -245,6 +245,10 @@ jobs:
           name: web-dist
           path: static
       - run: cd static && zip -qr "../artifacts/Dayfolio-$GITHUB_REF_NAME-web.zip" .
+      - uses: actions/download-artifact@v7
+        with:
+          name: docker-multiarch-${{ needs.check-ref.outputs.version }}
+          path: artifacts
       - name: Generate checksums
         working-directory: artifacts
         run: |

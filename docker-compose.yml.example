@@ -3,6 +3,9 @@ services:
     image: ghcr.io/lyy1119/dayfolio:latest
     container_name: dayfolio
     restart: unless-stopped
+    environment:
+      # Optional proxy IP/CIDR list. An explicit empty value disables the header.
+      DAYFOLIO_TRUSTED_PROXIES: "${DAYFOLIO_TRUSTED_PROXIES-*}"
     ports:
       - "IP:PORT:8080"
     volumes:
