@@ -28,4 +28,4 @@
 
 ## 挂载路径与离线缓存（2026-12-28）
 
-Go 根据可信代理提供的 `X-Forwarded-Prefix` 生成入口 HTML 中的 `app-base` 和静态资源地址。前端统一从该标记解析应用内路径，避免从当前页面层级推断挂载点。Markdown 中的作者链接保留浏览器原有解析语义。Manifest 的 start_url 与 scope 相对清单目录解析，省略 id 以沿用各自的启动地址。Worker 按注册作用域隔离缓存，只处理本目录的入口、静态资源与图标。认证跳转和 API 响应不写入缓存。升级时仅根目录安装会清理旧的 dayfolio-shell-v1。
+Go 根据通过路径校验和来源策略的 `X-Forwarded-Prefix` 生成入口 HTML 中的 `app-base` 和静态资源地址。前端统一从该标记解析应用内路径，缺少有效前缀时，Go 根据上游路径深度返回相对地址。Markdown 中的作者链接保留浏览器原有解析语义。Manifest 的 start_url 与 scope 相对清单目录解析，省略 id 以沿用各自的启动地址。Worker 按注册作用域隔离缓存，只处理本目录的入口、静态资源与图标。认证跳转和 API 响应不写入缓存。升级时仅根目录安装会清理旧的 dayfolio-shell-v1。
